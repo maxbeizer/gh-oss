@@ -1,18 +1,23 @@
-version: 2
+project_name: gh-oss
 
 builds:
-  - main: ./main.go
-    binary: gh-oss
-    env:
-      - CGO_ENABLED=0
+  - binary: gh-oss
     goos:
-      - linux
       - darwin
+      - linux
       - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
 
 archives:
-  - format: tar.gz
-    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+  - format: binary
+    name_template: "{{ .ProjectName }}_{{ .Os }}-{{ .Arch }}"
 
-checksum:
-  name_template: "checksums.txt"
+release:
+  prerelease: auto
+
+changelog:
+  sort: asc
