@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"sort"
 	"strings"
@@ -21,25 +22,39 @@ type searchResponse struct {
 	} `json:"items"`
 }
 
-var (
-	lastCall time.Time
-	mu       sync.Mutex
-)
+func Run(since string) error {
+	spin := newSpinner("Fetching your username")
+	spin.start()
 
-func Run() error {
 	user, err := currentUser()
 	if err != nil {
+		spin.stop()
 		return err
 	}
 
-	query := fmt.Sprintf("is:pr author:%s -user:%s", user, user)
+	dateFilter := ""
+	label := "all time"
+	if since != "" {
+		t, err := parseSince(since)
+		if err != nil {
+			spin.stop()
+			return fmt.Errorf("invalid --since value %q: %w", since, err)
+		}
+		dateFilter = " created:>=" + t.Format("2006-01-02")
+		label = "since " + t.Format("Jan 2, 2006")
+	}
+
+	spin.update("Searching PRs")
+	query := fmt.Sprintf("is:pr author:%s -user:%s%s", user, user, dateFilter)
 	output, err := ghAPI("search/issues", "--method", "GET", "-f", "q="+query, "-f", "per_page=50")
 	if err != nil {
+		spin.stop()
 		return err
 	}
 
 	var resp searchResponse
 	if err := json.Unmarshal(output, &resp); err != nil {
+		spin.stop()
 		return err
 	}
 
@@ -48,20 +63,13 @@ func Run() error {
 		repos[repoFromURL(item.RepositoryURL)] = struct{}{}
 	}
 
-	langCounts := map[string]int{}
-	for repo := range repos {
-		lang, err := repoLanguage(repo)
-		if err != nil {
-			continue
-		}
-		if lang == "" {
-			lang = "Unknown"
-		}
-		langCounts[lang]++
-	}
+	spin.update(fmt.Sprintf("Fetching languages for %d repos", len(repos)))
+	langCounts := fetchLanguages(repos)
 
-	fmt.Println("OSS contribution stats")
-	fmt.Println("----------------------")
+	spin.stop()
+
+	fmt.Printf("OSS contribution stats (%s)\n", label)
+	fmt.Println(strings.Repeat("─", 40))
 	fmt.Printf("Total PRs to external repos: %d\n", resp.Total)
 	fmt.Printf("Repos contributed to: %d\n", len(repos))
 	fmt.Println("")
@@ -80,6 +88,63 @@ func Run() error {
 	}
 
 	return nil
+}
+
+// fetchLanguages fetches the primary language for each repo concurrently.
+func fetchLanguages(repos map[string]struct{}) map[string]int {
+	type result struct {
+		lang string
+		err  error
+	}
+	ch := make(chan result, len(repos))
+	var wg sync.WaitGroup
+	for repo := range repos {
+		wg.Add(1)
+		go func(r string) {
+			defer wg.Done()
+			lang, err := repoLanguage(r)
+			ch <- result{lang, err}
+		}(repo)
+	}
+	wg.Wait()
+	close(ch)
+
+	counts := map[string]int{}
+	for res := range ch {
+		if res.err != nil {
+			continue
+		}
+		lang := res.lang
+		if lang == "" {
+			lang = "Unknown"
+		}
+		counts[lang]++
+	}
+	return counts
+}
+
+// parseSince converts a duration shorthand like "30d", "6m", "1y" to a time.
+func parseSince(s string) (time.Time, error) {
+	if len(s) < 2 {
+		return time.Time{}, errors.New("too short")
+	}
+	numStr := s[:len(s)-1]
+	unit := s[len(s)-1]
+	var n int
+	if _, err := fmt.Sscanf(numStr, "%d", &n); err != nil || n <= 0 {
+		return time.Time{}, fmt.Errorf("invalid number %q", numStr)
+	}
+	now := time.Now()
+	switch unit {
+	case 'd':
+		return now.AddDate(0, 0, -n), nil
+	case 'm':
+		return now.AddDate(0, -n, 0), nil
+	case 'y':
+		return now.AddDate(-n, 0, 0), nil
+	default:
+		return time.Time{}, fmt.Errorf("unknown unit %q (use d, m, or y)", string(unit))
+	}
 }
 
 func printLangs(counts map[string]int) {
@@ -136,16 +201,6 @@ func repoLanguage(fullName string) (string, error) {
 }
 
 func ghAPI(args ...string) ([]byte, error) {
-	mu.Lock()
-	if !lastCall.IsZero() {
-		elapsed := time.Since(lastCall)
-		if elapsed < 3*time.Second {
-			time.Sleep(3*time.Second - elapsed)
-		}
-	}
-	lastCall = time.Now()
-	mu.Unlock()
-
 	cmd := exec.Command("gh", append([]string{"api"}, args...)...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -156,4 +211,52 @@ func ghAPI(args ...string) ([]byte, error) {
 		return nil, fmt.Errorf("gh api error: %s", strings.TrimSpace(msg))
 	}
 	return output, nil
+}
+
+// spinner provides simple terminal progress feedback.
+type spinner struct {
+	msg  string
+	done chan struct{}
+	mu   sync.Mutex
+}
+
+func newSpinner(msg string) *spinner {
+	return &spinner{msg: msg, done: make(chan struct{})}
+}
+
+func (s *spinner) start() {
+	frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
+	go func() {
+		i := 0
+		for {
+			select {
+			case <-s.done:
+				fmt.Fprintf(os.Stderr, "\r\033[K")
+				return
+			default:
+				s.mu.Lock()
+				msg := s.msg
+				s.mu.Unlock()
+				fmt.Fprintf(os.Stderr, "\r%s %s", frames[i%len(frames)], msg)
+				i++
+				time.Sleep(80 * time.Millisecond)
+			}
+		}
+	}()
+}
+
+func (s *spinner) update(msg string) {
+	s.mu.Lock()
+	s.msg = msg
+	s.mu.Unlock()
+}
+
+func (s *spinner) stop() {
+	select {
+	case <-s.done:
+	default:
+		close(s.done)
+	}
+	// small delay to let the goroutine clear the line
+	time.Sleep(100 * time.Millisecond)
 }
