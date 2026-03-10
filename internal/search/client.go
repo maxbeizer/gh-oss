@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -44,10 +43,6 @@ type ghRepoSearchResponse struct {
 	} `json:"items"`
 }
 
-var (
-	lastCall time.Time
-	mu       sync.Mutex
-)
 
 func (c *Client) SearchIssues(filters Filters) ([]Issue, error) {
 	if len(filters.Topics) > 0 {
@@ -63,7 +58,7 @@ func (c *Client) SearchIssues(filters Filters) ([]Issue, error) {
 		return nil, err
 	}
 
-	output, err := ghAPI("search/issues", "-f", "q="+query, "-f", "per_page=20")
+	output, err := ghAPI("search/issues", "--method", "GET", "-f", "q="+query, "-f", "per_page=20")
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +105,7 @@ func (c *Client) searchReposByTopic(topics []string) ([]string, error) {
 		queryParts = append(queryParts, fmt.Sprintf("topic:%s", topic))
 	}
 	query := strings.Join(queryParts, " ")
-	output, err := ghAPI("search/repositories", "-f", "q="+query, "-f", "per_page=30")
+	output, err := ghAPI("search/repositories", "--method", "GET", "-f", "q="+query, "-f", "per_page=30")
 	if err != nil {
 		return nil, err
 	}
@@ -202,16 +197,6 @@ func fetchRepoInfo(fullName string) (repoInfo, error) {
 }
 
 func ghAPI(args ...string) ([]byte, error) {
-	mu.Lock()
-	if !lastCall.IsZero() {
-		elapsed := time.Since(lastCall)
-		if elapsed < 3*time.Second {
-			time.Sleep(3*time.Second - elapsed)
-		}
-	}
-	lastCall = time.Now()
-	mu.Unlock()
-
 	cmd := exec.Command("gh", append([]string{"api"}, args...)...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {

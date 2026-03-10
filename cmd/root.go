@@ -19,6 +19,7 @@ func Execute() {
 
 func init() {
 	rootCmd.AddCommand(findCmd)
+	rootCmd.AddCommand(initCmd)
 	rootCmd.AddCommand(profileCmd)
 	rootCmd.AddCommand(savedCmd)
 	rootCmd.AddCommand(saveCmd)
