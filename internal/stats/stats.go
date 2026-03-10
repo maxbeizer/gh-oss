@@ -14,12 +14,10 @@ import (
 type searchResponse struct {
 	Total int `json:"total_count"`
 	Items []struct {
-		Title   string `json:"title"`
-		HTMLURL string `json:"html_url"`
-		Repo    struct {
-			FullName string `json:"full_name"`
-		} `json:"repository"`
-		Created string `json:"created_at"`
+		Title         string `json:"title"`
+		HTMLURL       string `json:"html_url"`
+		RepositoryURL string `json:"repository_url"`
+		Created       string `json:"created_at"`
 	} `json:"items"`
 }
 
@@ -35,7 +33,7 @@ func Run() error {
 	}
 
 	query := fmt.Sprintf("is:pr author:%s -user:%s", user, user)
-	output, err := ghAPI("search/issues", "-f", "q="+query, "-f", "per_page=50")
+	output, err := ghAPI("search/issues", "--method", "GET", "-f", "q="+query, "-f", "per_page=50")
 	if err != nil {
 		return err
 	}
@@ -47,7 +45,7 @@ func Run() error {
 
 	repos := map[string]struct{}{}
 	for _, item := range resp.Items {
-		repos[item.Repo.FullName] = struct{}{}
+		repos[repoFromURL(item.RepositoryURL)] = struct{}{}
 	}
 
 	langCounts := map[string]int{}
@@ -76,7 +74,8 @@ func Run() error {
 			break
 		}
 		created, _ := time.Parse(time.RFC3339, item.Created)
-		fmt.Printf("- %s (%s) — %s\n", item.Title, item.Repo.FullName, created.Format("Jan 2, 2006"))
+		repo := repoFromURL(item.RepositoryURL)
+		fmt.Printf("- %s (%s) — %s\n", item.Title, repo, created.Format("Jan 2, 2006"))
 		fmt.Printf("  %s\n", item.HTMLURL)
 	}
 
@@ -106,6 +105,16 @@ func currentUser() (string, error) {
 		return "", err
 	}
 	return resp.Login, nil
+}
+
+// repoFromURL extracts "owner/repo" from an API URL like
+// "https://api.github.com/repos/owner/repo".
+func repoFromURL(apiURL string) string {
+	const prefix = "/repos/"
+	if i := strings.Index(apiURL, prefix); i >= 0 {
+		return apiURL[i+len(prefix):]
+	}
+	return apiURL
 }
 
 func repoLanguage(fullName string) (string, error) {
