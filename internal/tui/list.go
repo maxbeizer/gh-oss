@@ -30,7 +30,9 @@ func (i issueItem) Description() string {
 func (i issueItem) FilterValue() string { return i.issue.Title }
 
 var (
-	keySave = key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "save"))
+	keySave  = key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "save"))
+	keyQuit  = key.NewBinding(key.WithKeys("q", "ctrl+c"), key.WithHelp("q", "quit"))
+	keyEnter = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "open"))
 )
 
 type listModel struct {
@@ -44,9 +46,9 @@ func (m listModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		switch {
-		case key.Matches(msg, list.KeyQuit):
+		case key.Matches(msg, keyQuit):
 			return m, tea.Quit
-		case key.Matches(msg, list.KeyEnter):
+		case key.Matches(msg, keyEnter):
 			if item, ok := m.list.SelectedItem().(issueItem); ok {
 				return m, openURL(item.issue.URL)
 			}

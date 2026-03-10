@@ -145,7 +145,7 @@ func FetchIssueByURL(url string) (Issue, error) {
 		Labels   []struct {
 			Name string `json:"name"`
 		} `json:"labels"`
-	}{}
+	}
 	if err := json.Unmarshal(output, &resp); err != nil {
 		return Issue{}, err
 	}
