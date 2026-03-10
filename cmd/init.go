@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/maxbeizer/gh-oss/internal/config"
+	"github.com/maxbeizer/gh-oss/internal/lang"
 	"github.com/spf13/cobra"
 )
 
@@ -22,6 +23,21 @@ var initCmd = &cobra.Command{
 		reader := bufio.NewReader(os.Stdin)
 
 		prof.Languages = promptList(reader, "Languages (comma-separated)", prof.Languages)
+
+		// Check for language typos and offer corrections.
+		if fixes := lang.CheckAll(prof.Languages); len(fixes) > 0 {
+			for typo, suggestion := range fixes {
+				fmt.Printf("  ⚠ %q isn't a known language. Did you mean %q? [Y/n]: ", typo, suggestion)
+				line, _ := reader.ReadString('\n')
+				if ans := strings.TrimSpace(strings.ToLower(line)); ans == "" || ans == "y" || ans == "yes" {
+					for i, l := range prof.Languages {
+						if l == typo {
+							prof.Languages[i] = suggestion
+						}
+					}
+				}
+			}
+		}
 		prof.Labels = promptList(reader, "Labels (comma-separated)", prof.Labels)
 		prof.Topics = promptList(reader, "Topics (comma-separated)", prof.Topics)
 		prof.Orgs = promptList(reader, "Orgs (comma-separated)", prof.Orgs)

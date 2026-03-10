@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/maxbeizer/gh-oss/internal/config"
+	"github.com/maxbeizer/gh-oss/internal/lang"
 	"github.com/maxbeizer/gh-oss/internal/search"
 	"github.com/maxbeizer/gh-oss/internal/tui"
 	"github.com/spf13/cobra"
@@ -61,6 +62,12 @@ var findCmd = &cobra.Command{
 		}
 		if len(issues) == 0 {
 			fmt.Println("No issues found. Try adjusting filters.")
+			if fixes := lang.CheckAll(filters.Languages); len(fixes) > 0 {
+				for typo, suggestion := range fixes {
+					fmt.Printf("  hint: %q isn't a known language — did you mean %q?\n", typo, suggestion)
+				}
+				fmt.Println("  Run `gh oss init` to fix your profile.")
+			}
 			return nil
 		}
 
