@@ -1,0 +1,88 @@
+# gh-oss
+
+Stop scrolling goodfirstissue.dev. Find issues where you already work.
+
+`gh-oss` is a GitHub CLI extension that helps you discover open source issues from your terminal, with a fast TUI for browsing and saving.
+
+## Install
+
+```bash
+gh extension install maxbeizer/gh-oss
+```
+
+## Quick start
+
+```bash
+gh oss find
+
+gh oss find --lang go --label good-first-issue
+gh oss find --lang go,rust --topic cli --stars ">100"
+
+gh oss profile --lang go,typescript --topic cli --stars 50
+gh oss saved
+```
+
+## Commands
+
+### `gh oss find`
+Interactive TUI browser for open issues.
+
+Flags:
+- `--lang go,rust`
+- `--label good-first-issue,help-wanted`
+- `--stars ">100"`
+- `--recent 7d`
+- `--topic cli`
+- `--org kubernetes`
+
+Controls:
+- Arrow keys to navigate
+- `Enter` to open in browser
+- `s` to save/bookmark
+- `q` to quit
+
+### `gh oss profile`
+View or set default preferences stored in `~/.gh-oss/profile.json`.
+
+```bash
+gh oss profile --lang go,typescript --topic cli --label good-first-issue,help-wanted --stars 50
+```
+
+### `gh oss saved`
+View saved issues in a TUI list.
+
+### `gh oss save <issue-url>`
+Bookmark an issue directly from a URL.
+
+### `gh oss stats`
+Show your OSS contribution stats (PRs to repos you don’t own), including:
+- Total PRs
+- Repos contributed to
+- Languages breakdown
+- Recent contributions
+
+## Profile format
+
+```json
+{
+  "languages": ["go", "typescript"],
+  "topics": ["cli", "developer-tools"],
+  "labels": ["good-first-issue", "help-wanted"],
+  "minStars": 50,
+  "orgs": []
+}
+```
+
+## Screenshot
+
+> (Screenshot placeholder)
+
+## Development
+
+```bash
+make build
+```
+
+## License
+
+MIT

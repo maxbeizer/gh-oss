@@ -1,0 +1,90 @@
+package cmd
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/maxbeizer/gh-oss/internal/config"
+	"github.com/maxbeizer/gh-oss/internal/search"
+	"github.com/maxbeizer/gh-oss/internal/tui"
+	"github.com/spf13/cobra"
+)
+
+var (
+	findLang   string
+	findLabel  string
+	findStars  string
+	findRecent string
+	findTopic  string
+	findOrg    string
+)
+
+var findCmd = &cobra.Command{
+	Use:   "find",
+	Short: "Find open source issues",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		filters := search.Filters{}
+		anyFlag := findLang != "" || findLabel != "" || findStars != "" || findRecent != "" || findTopic != "" || findOrg != ""
+		if !anyFlag {
+			if prof, err := config.LoadProfile(); err == nil && prof != nil {
+				filters.Languages = prof.Languages
+				filters.Topics = prof.Topics
+				filters.Labels = prof.Labels
+				filters.MinStars = prof.MinStars
+				filters.Orgs = prof.Orgs
+			}
+		}
+
+		if findLang != "" {
+			filters.Languages = splitCSV(findLang)
+		}
+		if findLabel != "" {
+			filters.Labels = splitCSV(findLabel)
+		}
+		if findStars != "" {
+			filters.MinStarsRaw = findStars
+		}
+		if findRecent != "" {
+			filters.Recent = findRecent
+		}
+		if findTopic != "" {
+			filters.Topics = splitCSV(findTopic)
+		}
+		if findOrg != "" {
+			filters.Orgs = splitCSV(findOrg)
+		}
+
+		client := search.NewClient()
+		issues, err := client.SearchIssues(filters)
+		if err != nil {
+			return err
+		}
+		if len(issues) == 0 {
+			fmt.Println("No issues found. Try adjusting filters.")
+			return nil
+		}
+
+		return tui.RunIssueList("Find OSS issues", issues)
+	},
+}
+
+func splitCSV(val string) []string {
+	parts := strings.Split(val, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func init() {
+	findCmd.Flags().StringVar(&findLang, "lang", "", "Language filter (comma-separated)")
+	findCmd.Flags().StringVar(&findLabel, "label", "", "Label filter (comma-separated)")
+	findCmd.Flags().StringVar(&findStars, "stars", "", "Stars filter (e.g. >100)")
+	findCmd.Flags().StringVar(&findRecent, "recent", "", "Issues created in last N days (e.g. 7d)")
+	findCmd.Flags().StringVar(&findTopic, "topic", "", "Repo topic filter (comma-separated)")
+	findCmd.Flags().StringVar(&findOrg, "org", "", "Organization filter (comma-separated)")
+}

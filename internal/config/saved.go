@@ -1,0 +1,87 @@
+package config
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/maxbeizer/gh-oss/internal/search"
+)
+
+type SavedIssue struct {
+	URL     string    `json:"url"`
+	Title   string    `json:"title"`
+	Repo    string    `json:"repo"`
+	SavedAt time.Time `json:"savedAt"`
+}
+
+func LoadSaved() ([]SavedIssue, error) {
+	path, err := savedPath()
+	if err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return []SavedIssue{}, nil
+		}
+		return nil, err
+	}
+	var saved []SavedIssue
+	if err := json.Unmarshal(data, &saved); err != nil {
+		return nil, err
+	}
+	return saved, nil
+}
+
+func AddSaved(issue search.Issue) error {
+	saved, err := LoadSaved()
+	if err != nil {
+		return err
+	}
+	for _, s := range saved {
+		if s.URL == issue.URL {
+			return errors.New("issue already saved")
+		}
+	}
+	saved = append(saved, SavedIssue{
+		URL:     issue.URL,
+		Title:   issue.Title,
+		Repo:    issue.RepoFullName,
+		SavedAt: time.Now(),
+	})
+	return writeSaved(saved)
+}
+
+func writeSaved(saved []SavedIssue) error {
+	path, err := savedPath()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(saved, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, data, 0o644)
+}
+
+func savedPath() (string, error) {
+	base, err := stateDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(base, "saved.json"), nil
+}
+
+func stateDir() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".gh-oss"), nil
+}
