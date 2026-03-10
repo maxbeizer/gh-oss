@@ -17,7 +17,7 @@ type Filters struct {
 	Repos       []string
 }
 
-var defaultLabels = []string{"good-first-issue", "help-wanted"}
+var defaultLabels = []string{"good first issue", "help wanted"}
 
 func BuildIssueQuery(filters Filters) (string, error) {
 	parts := []string{"is:open", "is:issue"}
@@ -26,14 +26,13 @@ func BuildIssueQuery(filters Filters) (string, error) {
 	if len(labels) == 0 {
 		labels = defaultLabels
 	}
-	if len(labels) == 1 {
-		parts = append(parts, fmt.Sprintf("label:\"%s\"", labels[0]))
-	} else if len(labels) > 1 {
-		labelParts := make([]string, 0, len(labels))
-		for _, l := range labels {
-			labelParts = append(labelParts, fmt.Sprintf("label:\"%s\"", l))
-		}
-		parts = append(parts, "("+strings.Join(labelParts, " OR ")+")")
+	// Normalize common hyphenated label conventions to their GitHub equivalents.
+	for i, l := range labels {
+		labels[i] = strings.ReplaceAll(l, "-", " ")
+	}
+	// Multiple label: and language: qualifiers are implicitly OR'd by GitHub search.
+	for _, l := range labels {
+		parts = append(parts, fmt.Sprintf("label:\"%s\"", l))
 	}
 
 	for _, lang := range filters.Languages {
@@ -58,14 +57,8 @@ func BuildIssueQuery(filters Filters) (string, error) {
 		parts = append(parts, fmt.Sprintf("org:%s", org))
 	}
 
-	if len(filters.Repos) == 1 {
-		parts = append(parts, fmt.Sprintf("repo:%s", filters.Repos[0]))
-	} else if len(filters.Repos) > 1 {
-		repoParts := make([]string, 0, len(filters.Repos))
-		for _, repo := range filters.Repos {
-			repoParts = append(repoParts, fmt.Sprintf("repo:%s", repo))
-		}
-		parts = append(parts, "("+strings.Join(repoParts, " OR ")+")")
+	for _, repo := range filters.Repos {
+		parts = append(parts, fmt.Sprintf("repo:%s", repo))
 	}
 
 	return strings.Join(parts, " "), nil
