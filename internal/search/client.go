@@ -16,6 +16,7 @@ func NewClient() *Client { return &Client{} }
 type Issue struct {
 	Title        string
 	URL          string
+	Body         string
 	RepoFullName string
 	RepoStars    int
 	Labels       []string
@@ -27,6 +28,7 @@ type Issue struct {
 type ghSearchItem struct {
 	Title         string `json:"title"`
 	HTMLURL       string `json:"html_url"`
+	Body          string `json:"body"`
 	Comments      int    `json:"comments"`
 	Created       string `json:"created_at"`
 	RepositoryURL string `json:"repository_url"`
@@ -118,6 +120,7 @@ func (c *Client) SearchIssues(filters Filters) ([]Issue, error) {
 		issues = append(issues, Issue{
 			Title:        item.Title,
 			URL:          item.HTMLURL,
+			Body:         item.Body,
 			RepoFullName: info.FullName,
 			RepoStars:    info.Stars,
 			Labels:       labels,

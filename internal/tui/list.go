@@ -3,10 +3,14 @@ package tui
 import (
 	"fmt"
 	"os/exec"
+	"runtime"
 	"strings"
+
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
+	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/maxbeizer/gh-oss/internal/config"
 	"github.com/maxbeizer/gh-oss/internal/search"
 )
@@ -41,35 +45,81 @@ func (i issueItem) Description() string {
 func (i issueItem) FilterValue() string { return i.issue.Title }
 
 var (
-	keySave  = key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "save"))
-	keyQuit  = key.NewBinding(key.WithKeys("q", "ctrl+c"), key.WithHelp("q", "quit"))
-	keyEnter = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "open"))
+	keySave    = key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "save"))
+	keyQuit    = key.NewBinding(key.WithKeys("q", "ctrl+c"), key.WithHelp("q", "quit"))
+	keyEnter   = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "details"))
+	keyOpen    = key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "open in browser"))
+	keyBack    = key.NewBinding(key.WithKeys("esc", "backspace"), key.WithHelp("esc", "back"))
 )
 
-type listModel struct {
-	list list.Model
-	save func(search.Issue) error
+// view tracks which screen is active.
+type view int
+
+const (
+	listView view = iota
+	detailView
+)
+
+type model struct {
+	list     list.Model
+	viewport viewport.Model
+	current  view
+	selected search.Issue
+	save     func(search.Issue) error
+	width    int
+	height   int
 }
 
-func (m listModel) Init() tea.Cmd { return nil }
+func (m model) Init() tea.Cmd { return nil }
 
-func (m listModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
+		m.width = msg.Width
+		m.height = msg.Height
 		m.list.SetSize(msg.Width, msg.Height)
+		if m.current == detailView {
+			m.viewport.Width = msg.Width
+			m.viewport.Height = msg.Height - 2
+		}
+		return m, nil
 	case tea.KeyMsg:
-		switch {
-		case key.Matches(msg, keyQuit):
-			return m, tea.Quit
-		case key.Matches(msg, keyEnter):
+		if m.current == detailView {
+			return m.updateDetail(msg)
+		}
+		return m.updateList(msg)
+	}
+
+	if m.current == detailView {
+		var cmd tea.Cmd
+		m.viewport, cmd = m.viewport.Update(msg)
+		return m, cmd
+	}
+	var cmd tea.Cmd
+	m.list, cmd = m.list.Update(msg)
+	return m, cmd
+}
+
+func (m model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch {
+	case key.Matches(msg, keyQuit):
+		return m, tea.Quit
+	case key.Matches(msg, keyEnter):
+		if item, ok := m.list.SelectedItem().(issueItem); ok {
+			m.selected = item.issue
+			m.current = detailView
+			m.viewport = viewport.New(m.width, m.height-2)
+			m.viewport.SetContent(renderDetail(item.issue, m.width))
+			return m, nil
+		}
+	case key.Matches(msg, keyOpen):
+		if item, ok := m.list.SelectedItem().(issueItem); ok {
+			return m, openURL(item.issue.URL)
+		}
+	case key.Matches(msg, keySave):
+		if m.save != nil {
 			if item, ok := m.list.SelectedItem().(issueItem); ok {
-				return m, openURL(item.issue.URL)
-			}
-		case key.Matches(msg, keySave):
-			if m.save != nil {
-				if item, ok := m.list.SelectedItem().(issueItem); ok {
-					_ = m.save(item.issue)
-				}
+				_ = m.save(item.issue)
 			}
 		}
 	}
@@ -78,7 +128,80 @@ func (m listModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
-func (m listModel) View() string { return m.list.View() }
+func (m model) updateDetail(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch {
+	case key.Matches(msg, keyBack):
+		m.current = listView
+		return m, nil
+	case key.Matches(msg, keyQuit):
+		return m, tea.Quit
+	case key.Matches(msg, keyOpen):
+		return m, openURL(m.selected.URL)
+	case key.Matches(msg, keySave):
+		if m.save != nil {
+			_ = m.save(m.selected)
+		}
+		return m, nil
+	}
+	var cmd tea.Cmd
+	m.viewport, cmd = m.viewport.Update(msg)
+	return m, cmd
+}
+
+func (m model) View() string {
+	if m.current == detailView {
+		help := metadataStyle.Render("esc back • o open in browser • s save • q quit")
+		return m.viewport.View() + "\n" + help
+	}
+	return m.list.View()
+}
+
+func renderDetail(issue search.Issue, width int) string {
+	titleStyle := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("205"))
+	headerStyle := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("39"))
+	urlStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("245")).Underline(true)
+
+	var b strings.Builder
+	b.WriteString(titleStyle.Render(issue.Title))
+	b.WriteString("\n")
+	b.WriteString(urlStyle.Render(issue.URL))
+	b.WriteString("\n\n")
+
+	var meta []string
+	if issue.RepoFullName != "" {
+		meta = append(meta, fmt.Sprintf("Repo:     %s", issue.RepoFullName))
+	}
+	if issue.RepoStars > 0 {
+		meta = append(meta, fmt.Sprintf("Stars:    ⭐ %d", issue.RepoStars))
+	}
+	if issue.Language != "" {
+		meta = append(meta, fmt.Sprintf("Language: %s", issue.Language))
+	}
+	if !issue.CreatedAt.IsZero() {
+		meta = append(meta, fmt.Sprintf("Created:  %s", issue.CreatedAt.Format("Jan 2, 2006")))
+	}
+	if issue.Comments > 0 {
+		meta = append(meta, fmt.Sprintf("Comments: 💬 %d", issue.Comments))
+	}
+	if len(issue.Labels) > 0 {
+		meta = append(meta, fmt.Sprintf("Labels:   %s", strings.Join(issue.Labels, ", ")))
+	}
+	b.WriteString(strings.Join(meta, "\n"))
+
+	if issue.Body != "" {
+		b.WriteString("\n\n")
+		b.WriteString(headerStyle.Render("Description"))
+		b.WriteString("\n")
+		b.WriteString(strings.Repeat("─", min(width, 60)))
+		b.WriteString("\n")
+		// Trim excessive whitespace but preserve structure.
+		body := strings.TrimSpace(issue.Body)
+		b.WriteString(body)
+	}
+
+	b.WriteString("\n")
+	return b.String()
+}
 
 func RunIssueList(title string, issues []search.Issue) error {
 	items := make([]list.Item, 0, len(issues))
@@ -88,14 +211,16 @@ func RunIssueList(title string, issues []search.Issue) error {
 	l := list.New(items, list.NewDefaultDelegate(), 0, 0)
 	l.Title = title
 	l.SetFilteringEnabled(true)
-	l.AdditionalShortHelpKeys = func() []key.Binding { return []key.Binding{keySave} }
-	model := listModel{
+	l.AdditionalShortHelpKeys = func() []key.Binding {
+		return []key.Binding{keySave, keyOpen}
+	}
+	m := model{
 		list: l,
 		save: func(issue search.Issue) error {
 			return config.AddSaved(issue)
 		},
 	}
-	p := tea.NewProgram(model, tea.WithAltScreen())
+	p := tea.NewProgram(m, tea.WithAltScreen())
 	_, err := p.Run()
 	return err
 }
@@ -114,16 +239,27 @@ func RunSavedList(title string, saved []config.SavedIssue) error {
 	l := list.New(items, list.NewDefaultDelegate(), 0, 0)
 	l.Title = title
 	l.SetFilteringEnabled(true)
-	model := listModel{list: l}
-	p := tea.NewProgram(model, tea.WithAltScreen())
+	l.AdditionalShortHelpKeys = func() []key.Binding {
+		return []key.Binding{keyOpen}
+	}
+	m := model{list: l}
+	p := tea.NewProgram(m, tea.WithAltScreen())
 	_, err := p.Run()
 	return err
 }
 
 func openURL(url string) tea.Cmd {
 	return func() tea.Msg {
-		cmd := exec.Command("gh", "browse", url)
-		_ = cmd.Start()
+		var c *exec.Cmd
+		switch runtime.GOOS {
+		case "darwin":
+			c = exec.Command("open", url)
+		case "windows":
+			c = exec.Command("cmd", "/c", "start", url)
+		default:
+			c = exec.Command("xdg-open", url)
+		}
+		_ = c.Start()
 		return nil
 	}
 }
