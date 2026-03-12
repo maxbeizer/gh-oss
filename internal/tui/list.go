@@ -17,15 +17,26 @@ type issueItem struct {
 
 func (i issueItem) Title() string { return i.issue.Title }
 func (i issueItem) Description() string {
-	labels := ""
-	if len(i.issue.Labels) > 0 {
-		labels = labelStyle.Render(strings.Join(i.issue.Labels, ", ")) + " "
+	var parts []string
+	if i.issue.RepoFullName != "" {
+		parts = append(parts, i.issue.RepoFullName)
 	}
-	meta := fmt.Sprintf("%s • ⭐ %d • %s • 💬 %d", i.issue.RepoFullName, i.issue.RepoStars, i.issue.CreatedAt.Format("Jan 2, 2006"), i.issue.Comments)
+	if i.issue.RepoStars > 0 {
+		parts = append(parts, fmt.Sprintf("⭐ %d", i.issue.RepoStars))
+	}
+	if !i.issue.CreatedAt.IsZero() {
+		parts = append(parts, i.issue.CreatedAt.Format("Jan 2, 2006"))
+	}
+	if i.issue.Comments > 0 {
+		parts = append(parts, fmt.Sprintf("💬 %d", i.issue.Comments))
+	}
 	if i.issue.Language != "" {
-		meta = fmt.Sprintf("%s • %s", meta, i.issue.Language)
+		parts = append(parts, i.issue.Language)
 	}
-	return labels + metadataStyle.Render(meta)
+	if len(i.issue.Labels) > 0 {
+		parts = append(parts, labelStyle.Render("["+strings.Join(i.issue.Labels, ", ")+"]"))
+	}
+	return strings.Join(parts, " • ")
 }
 func (i issueItem) FilterValue() string { return i.issue.Title }
 
