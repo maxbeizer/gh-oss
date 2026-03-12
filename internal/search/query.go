@@ -30,8 +30,45 @@ func BuildIssueQuery(filters Filters) (string, error) {
 	for i, l := range labels {
 		labels[i] = strings.ReplaceAll(l, "-", " ")
 	}
-	// Multiple label: and language: qualifiers are implicitly OR'd by GitHub search.
-	for _, l := range labels {
+	// Store normalized labels back so the caller can iterate them.
+	filters.Labels = labels
+
+	return buildQueryParts(parts, filters), nil
+}
+
+// BuildIssueQueries returns one query per label so results can be merged.
+// GitHub search AND's multiple label: qualifiers, so we split them to get OR semantics.
+func BuildIssueQueries(filters Filters) ([]string, error) {
+	base := []string{"is:open", "is:issue"}
+
+	labels := filters.Labels
+	if len(labels) == 0 {
+		labels = defaultLabels
+	}
+	for i, l := range labels {
+		labels[i] = strings.ReplaceAll(l, "-", " ")
+	}
+
+	if len(labels) <= 1 {
+		f := filters
+		f.Labels = labels
+		return []string{buildQueryParts(base, f)}, nil
+	}
+
+	queries := make([]string, 0, len(labels))
+	for _, label := range labels {
+		f := filters
+		f.Labels = []string{label}
+		queries = append(queries, buildQueryParts(base, f))
+	}
+	return queries, nil
+}
+
+func buildQueryParts(base []string, filters Filters) string {
+	parts := make([]string, len(base))
+	copy(parts, base)
+
+	for _, l := range filters.Labels {
 		parts = append(parts, fmt.Sprintf("label:\"%s\"", l))
 	}
 
@@ -47,10 +84,9 @@ func BuildIssueQuery(filters Filters) (string, error) {
 
 	if filters.Recent != "" {
 		cutoff, err := parseRecent(filters.Recent)
-		if err != nil {
-			return "", err
+		if err == nil {
+			parts = append(parts, fmt.Sprintf("created:>=%s", cutoff.Format("2006-01-02")))
 		}
-		parts = append(parts, fmt.Sprintf("created:>=%s", cutoff.Format("2006-01-02")))
 	}
 
 	for _, org := range filters.Orgs {
@@ -61,7 +97,7 @@ func BuildIssueQuery(filters Filters) (string, error) {
 		parts = append(parts, fmt.Sprintf("repo:%s", repo))
 	}
 
-	return strings.Join(parts, " "), nil
+	return strings.Join(parts, " ")
 }
 
 func parseRecent(val string) (time.Time, error) {
