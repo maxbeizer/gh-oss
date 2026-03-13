@@ -60,6 +60,8 @@ const (
 	detailView
 )
 
+type saveResultMsg struct{ err error }
+
 type model struct {
 	list     list.Model
 	viewport viewport.Model
@@ -68,6 +70,7 @@ type model struct {
 	save     func(search.Issue) error
 	width    int
 	height   int
+	status   string
 }
 
 func (m model) Init() tea.Cmd { return nil }
@@ -83,7 +86,15 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.viewport.Height = msg.Height - 2
 		}
 		return m, nil
+	case saveResultMsg:
+		if msg.err != nil {
+			m.status = fmt.Sprintf("Error: %s", msg.err)
+		} else {
+			m.status = "✓ Saved!"
+		}
+		return m, nil
 	case tea.KeyMsg:
+		m.status = ""
 		if m.current == detailView {
 			return m.updateDetail(msg)
 		}
@@ -119,7 +130,10 @@ func (m model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case key.Matches(msg, keySave):
 		if m.save != nil {
 			if item, ok := m.list.SelectedItem().(issueItem); ok {
-				_ = m.save(item.issue)
+				issue := item.issue
+				return m, func() tea.Msg {
+					return saveResultMsg{err: m.save(issue)}
+				}
 			}
 		}
 	}
@@ -139,7 +153,10 @@ func (m model) updateDetail(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, openURL(m.selected.URL)
 	case key.Matches(msg, keySave):
 		if m.save != nil {
-			_ = m.save(m.selected)
+			issue := m.selected
+			return m, func() tea.Msg {
+				return saveResultMsg{err: m.save(issue)}
+			}
 		}
 		return m, nil
 	}
@@ -150,8 +167,15 @@ func (m model) updateDetail(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 func (m model) View() string {
 	if m.current == detailView {
-		help := metadataStyle.Render("esc back • o open in browser • s save • q quit")
+		status := ""
+		if m.status != "" {
+			status = " • " + m.status
+		}
+		help := metadataStyle.Render("esc back • o open in browser • s save • q quit" + status)
 		return m.viewport.View() + "\n" + help
+	}
+	if m.status != "" {
+		return m.list.View() + "\n" + metadataStyle.Render(m.status)
 	}
 	return m.list.View()
 }
@@ -259,7 +283,9 @@ func openURL(url string) tea.Cmd {
 		default:
 			c = exec.Command("xdg-open", url)
 		}
-		_ = c.Start()
+		if err := c.Start(); err != nil {
+			return saveResultMsg{err: fmt.Errorf("opening browser: %w", err)}
+		}
 		return nil
 	}
 }

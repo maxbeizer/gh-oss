@@ -22,18 +22,18 @@ var defaultLabels = []string{"good first issue", "help wanted"}
 func BuildIssueQuery(filters Filters) (string, error) {
 	parts := []string{"is:open", "is:issue"}
 
-	labels := filters.Labels
+	labels := make([]string, len(filters.Labels))
+	copy(labels, filters.Labels)
 	if len(labels) == 0 {
-		labels = defaultLabels
+		labels = append(labels, defaultLabels...)
 	}
-	// Normalize common hyphenated label conventions to their GitHub equivalents.
 	for i, l := range labels {
 		labels[i] = strings.ReplaceAll(l, "-", " ")
 	}
-	// Store normalized labels back so the caller can iterate them.
-	filters.Labels = labels
 
-	return buildQueryParts(parts, filters), nil
+	f := filters
+	f.Labels = labels
+	return buildQueryParts(parts, f), nil
 }
 
 // BuildIssueQueries returns one query per label so results can be merged.
@@ -41,9 +41,10 @@ func BuildIssueQuery(filters Filters) (string, error) {
 func BuildIssueQueries(filters Filters) ([]string, error) {
 	base := []string{"is:open", "is:issue"}
 
-	labels := filters.Labels
+	labels := make([]string, len(filters.Labels))
+	copy(labels, filters.Labels)
 	if len(labels) == 0 {
-		labels = defaultLabels
+		labels = append(labels, defaultLabels...)
 	}
 	for i, l := range labels {
 		labels[i] = strings.ReplaceAll(l, "-", " ")

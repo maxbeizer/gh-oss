@@ -37,8 +37,10 @@ Flags:
 
 Controls:
 - Arrow keys to navigate
-- `Enter` to open in browser
+- `Enter` to view issue details
+- `o` to open in browser
 - `s` to save/bookmark
+- `esc` to go back
 - `q` to quit
 
 ### `gh oss profile`
