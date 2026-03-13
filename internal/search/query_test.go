@@ -3,7 +3,6 @@ package search
 import (
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestBuildIssueQuery(t *testing.T) {
@@ -177,45 +176,6 @@ func TestBuildIssueQueries(t *testing.T) {
 						t.Errorf("query[%d] %q missing expected substring %q", i, got[i], sub)
 					}
 				}
-			}
-		})
-	}
-}
-
-func TestParseRecent(t *testing.T) {
-	tests := []struct {
-		name    string
-		val     string
-		wantErr bool
-		wantAge int // expected days ago (approximate)
-	}{
-		{"7 days", "7d", false, 7},
-		{"1 day", "1d", false, 1},
-		{"30 days", "30d", false, 30},
-		{"zero days", "0d", true, 0},
-		{"negative days", "-5d", true, 0},
-		{"no suffix", "7", true, 0},
-		{"wrong suffix", "7w", true, 0},
-		{"empty string", "", true, 0},
-		{"whitespace padded", " 7d ", false, 7},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := parseRecent(tt.val)
-			if (err != nil) != tt.wantErr {
-				t.Fatalf("parseRecent(%q) error = %v, wantErr %v", tt.val, err, tt.wantErr)
-			}
-			if tt.wantErr {
-				return
-			}
-			expected := time.Now().AddDate(0, 0, -tt.wantAge)
-			diff := got.Sub(expected)
-			if diff < 0 {
-				diff = -diff
-			}
-			if diff > 2*time.Second {
-				t.Errorf("parseRecent(%q) = %v, want ~%v (diff %v)", tt.val, got, expected, diff)
 			}
 		})
 	}

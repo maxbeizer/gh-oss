@@ -231,3 +231,51 @@ func TestFilePermissions(t *testing.T) {
 		t.Errorf("saved.json permissions = %o, want 600", perm)
 	}
 }
+
+func TestRemoveSaved(t *testing.T) {
+	tmpDir := t.TempDir()
+	t.Setenv("HOME", tmpDir)
+
+	issue1 := search.Issue{
+		Title:        "First",
+		URL:          "https://github.com/org/repo/issues/1",
+		RepoFullName: "org/repo",
+	}
+	issue2 := search.Issue{
+		Title:        "Second",
+		URL:          "https://github.com/org/repo/issues/2",
+		RepoFullName: "org/repo",
+	}
+
+	if err := AddSaved(issue1); err != nil {
+		t.Fatalf("AddSaved(issue1) error = %v", err)
+	}
+	if err := AddSaved(issue2); err != nil {
+		t.Fatalf("AddSaved(issue2) error = %v", err)
+	}
+
+	if err := RemoveSaved(issue1.URL); err != nil {
+		t.Fatalf("RemoveSaved() error = %v", err)
+	}
+
+	saved, err := LoadSaved()
+	if err != nil {
+		t.Fatalf("LoadSaved() error = %v", err)
+	}
+	if len(saved) != 1 {
+		t.Fatalf("expected 1 saved issue, got %d", len(saved))
+	}
+	if saved[0].URL != issue2.URL {
+		t.Errorf("remaining issue URL = %q, want %q", saved[0].URL, issue2.URL)
+	}
+}
+
+func TestRemoveSaved_NotFound(t *testing.T) {
+	tmpDir := t.TempDir()
+	t.Setenv("HOME", tmpDir)
+
+	err := RemoveSaved("https://github.com/org/repo/issues/999")
+	if err == nil {
+		t.Fatal("expected error for non-existent issue")
+	}
+}

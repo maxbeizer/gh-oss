@@ -5,11 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/maxbeizer/gh-oss/internal/gh"
 )
 
 type searchResponse struct {
@@ -35,7 +36,7 @@ func Run(since string) error {
 	dateFilter := ""
 	label := "all time"
 	if since != "" {
-		t, err := parseSince(since)
+		t, err := gh.ParseDuration(since)
 		if err != nil {
 			spin.stop()
 			return fmt.Errorf("invalid --since value %q: %w", since, err)
@@ -46,7 +47,7 @@ func Run(since string) error {
 
 	spin.update("Searching PRs")
 	query := fmt.Sprintf("is:pr author:%s -user:%s%s", user, user, dateFilter)
-	output, err := ghAPI("search/issues", "--method", "GET", "-f", "q="+query, "-f", "per_page=50")
+	output, err := gh.RunAPI("search/issues", "--method", "GET", "-f", "q="+query, "-f", "per_page=50")
 	if err != nil {
 		spin.stop()
 		return err
@@ -123,29 +124,7 @@ func fetchLanguages(repos map[string]struct{}) map[string]int {
 	return counts
 }
 
-// parseSince converts a duration shorthand like "30d", "6m", "1y" to a time.
-func parseSince(s string) (time.Time, error) {
-	if len(s) < 2 {
-		return time.Time{}, errors.New("too short")
-	}
-	numStr := s[:len(s)-1]
-	unit := s[len(s)-1]
-	var n int
-	if _, err := fmt.Sscanf(numStr, "%d", &n); err != nil || n <= 0 {
-		return time.Time{}, fmt.Errorf("invalid number %q", numStr)
-	}
-	now := time.Now()
-	switch unit {
-	case 'd':
-		return now.AddDate(0, 0, -n), nil
-	case 'm':
-		return now.AddDate(0, -n, 0), nil
-	case 'y':
-		return now.AddDate(-n, 0, 0), nil
-	default:
-		return time.Time{}, fmt.Errorf("unknown unit %q (use d, m, or y)", string(unit))
-	}
-}
+
 
 func printLangs(counts map[string]int) {
 	keys := make([]string, 0, len(counts))
@@ -159,7 +138,7 @@ func printLangs(counts map[string]int) {
 }
 
 func currentUser() (string, error) {
-	output, err := ghAPI("user")
+	output, err := gh.RunAPI("user")
 	if err != nil {
 		return "", err
 	}
@@ -187,7 +166,7 @@ func repoLanguage(fullName string) (string, error) {
 	if len(parts) != 2 {
 		return "", errors.New("invalid repo name")
 	}
-	output, err := ghAPI(fmt.Sprintf("repos/%s/%s", parts[0], parts[1]))
+	output, err := gh.RunAPI(fmt.Sprintf("repos/%s/%s", parts[0], parts[1]))
 	if err != nil {
 		return "", err
 	}
@@ -198,19 +177,6 @@ func repoLanguage(fullName string) (string, error) {
 		return "", err
 	}
 	return resp.Language, nil
-}
-
-func ghAPI(args ...string) ([]byte, error) {
-	cmd := exec.Command("gh", append([]string{"api"}, args...)...)
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		msg := string(output)
-		if strings.Contains(msg, "rate limit") {
-			return nil, errors.New("GitHub API rate limit exceeded. Try again later.")
-		}
-		return nil, fmt.Errorf("gh api error: %s", strings.TrimSpace(msg))
-	}
-	return output, nil
 }
 
 // spinner provides simple terminal progress feedback.

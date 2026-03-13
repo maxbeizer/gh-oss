@@ -3,7 +3,8 @@ package search
 import (
 	"fmt"
 	"strings"
-	"time"
+
+	"github.com/maxbeizer/gh-oss/internal/gh"
 )
 
 type Filters struct {
@@ -84,7 +85,7 @@ func buildQueryParts(base []string, filters Filters) string {
 	}
 
 	if filters.Recent != "" {
-		cutoff, err := parseRecent(filters.Recent)
+		cutoff, err := gh.ParseDuration(filters.Recent)
 		if err == nil {
 			parts = append(parts, fmt.Sprintf("created:>=%s", cutoff.Format("2006-01-02")))
 		}
@@ -101,16 +102,4 @@ func buildQueryParts(base []string, filters Filters) string {
 	return strings.Join(parts, " ")
 }
 
-func parseRecent(val string) (time.Time, error) {
-	val = strings.TrimSpace(val)
-	if strings.HasSuffix(val, "d") {
-		days := strings.TrimSuffix(val, "d")
-		var n int
-		_, err := fmt.Sscanf(days, "%d", &n)
-		if err != nil || n <= 0 {
-			return time.Time{}, fmt.Errorf("invalid recent value: %s", val)
-		}
-		return time.Now().AddDate(0, 0, -n), nil
-	}
-	return time.Time{}, fmt.Errorf("recent must be in days, e.g. 7d")
-}
+
