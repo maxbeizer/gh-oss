@@ -83,8 +83,13 @@ Show your OSS contribution stats (PRs to repos you don’t own), including:
 ## Development
 
 ```bash
-make build
+make build        # build the binary
+make test         # run unit tests
+make ci           # full CI check (build + vet + test-race)
+make fmt          # format code
 ```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for more details.
 
 ## License
 
