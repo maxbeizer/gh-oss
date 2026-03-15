@@ -26,18 +26,32 @@ type Options struct {
 	User         string
 	Format       string
 	IncludeForks bool
+	Quiet        bool
 }
 
 // Run executes the summary command with the given options.
 func Run(opts Options) error {
-	spin := newSpinner("Fetching user info")
-	spin.start()
+	var spin *spinner
+	if !opts.Quiet {
+		spin = newSpinner("Fetching user info")
+		spin.start()
+	}
+	stopSpin := func() {
+		if spin != nil {
+			spin.stop()
+		}
+	}
+	updateSpin := func(msg string) {
+		if spin != nil {
+			spin.update(msg)
+		}
+	}
 
 	user := opts.User
 	if user == "" {
 		u, err := currentUser()
 		if err != nil {
-			spin.stop()
+			stopSpin()
 			return err
 		}
 		user = u
@@ -49,14 +63,14 @@ func Run(opts Options) error {
 	}
 	cutoff, err := ParseSince(since)
 	if err != nil {
-		spin.stop()
+		stopSpin()
 		return fmt.Errorf("invalid --since value %q: %w", since, err)
 	}
 
-	spin.update("Fetching repositories")
+	updateSpin("Fetching repositories")
 	repos, err := fetchUserRepos(user, opts.IncludeForks)
 	if err != nil {
-		spin.stop()
+		stopSpin()
 		return err
 	}
 
@@ -73,14 +87,13 @@ func Run(opts Options) error {
 	}
 
 	if len(recent) == 0 {
-		spin.stop()
-		fmt.Println("No recent OSS activity found.")
-		return nil
+		stopSpin()
+		return formatOutput(nil, opts.Format)
 	}
 
-	spin.update(fmt.Sprintf("Classifying activity for %d repos", len(recent)))
+	updateSpin(fmt.Sprintf("Classifying activity for %d repos", len(recent)))
 	activities := classifyActivity(recent, cutoff)
-	spin.stop()
+	stopSpin()
 
 	return formatOutput(activities, opts.Format)
 }

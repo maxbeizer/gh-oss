@@ -10,6 +10,7 @@ var (
 	summaryUser         string
 	summaryFormat       string
 	summaryIncludeForks bool
+	summaryQuiet        bool
 )
 
 var summaryCmd = &cobra.Command{
@@ -25,6 +26,7 @@ Output is JSON by default; use --format for table or text.`,
 			User:         summaryUser,
 			Format:       summaryFormat,
 			IncludeForks: summaryIncludeForks,
+			Quiet:        summaryQuiet,
 		})
 	},
 }
@@ -34,4 +36,5 @@ func init() {
 	summaryCmd.Flags().StringVar(&summaryUser, "user", "", "GitHub username to query (default: authenticated user)")
 	summaryCmd.Flags().StringVar(&summaryFormat, "format", "json", "Output format (json, table, text)")
 	summaryCmd.Flags().BoolVar(&summaryIncludeForks, "include-forks", false, "Include forked repositories")
+	summaryCmd.Flags().BoolVarP(&summaryQuiet, "quiet", "q", false, "Suppress progress output (for scripts and CI)")
 }

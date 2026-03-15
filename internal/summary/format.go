@@ -10,6 +10,9 @@ import (
 
 // FormatJSON writes the activities as a JSON array to w.
 func FormatJSON(w io.Writer, activities []RepoActivity) error {
+	if activities == nil {
+		activities = []RepoActivity{}
+	}
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(activities)

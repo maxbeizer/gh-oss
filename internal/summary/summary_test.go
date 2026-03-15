@@ -203,3 +203,14 @@ func TestFormatTableLongDescription(t *testing.T) {
 		t.Errorf("expected truncated description with '...', got: %s", out)
 	}
 }
+
+func TestFormatJSONEmpty(t *testing.T) {
+	var buf bytes.Buffer
+	if err := FormatJSON(&buf, nil); err != nil {
+		t.Fatal(err)
+	}
+	out := strings.TrimSpace(buf.String())
+	if out != "[]" {
+		t.Errorf("expected empty JSON array, got: %s", out)
+	}
+}
