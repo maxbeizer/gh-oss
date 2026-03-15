@@ -16,6 +16,7 @@ type Filters struct {
 	Recent      string
 	Orgs        []string
 	Repos       []string
+	Users       []string
 }
 
 var defaultLabels = []string{"good first issue", "help wanted"}
@@ -97,6 +98,10 @@ func buildQueryParts(base []string, filters Filters) string {
 
 	for _, repo := range filters.Repos {
 		parts = append(parts, fmt.Sprintf("repo:%s", repo))
+	}
+
+	for _, user := range filters.Users {
+		parts = append(parts, fmt.Sprintf("user:%s", user))
 	}
 
 	return strings.Join(parts, " ")

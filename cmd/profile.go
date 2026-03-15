@@ -15,17 +15,19 @@ var (
 	profileLabel string
 	profileStars int
 	profileOrg   string
+	profileRepo  string
+	profileUser  string
 )
 
 var profileCmd = &cobra.Command{
 	Use:   "profile",
 	Short: "View or set default search preferences",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		anyFlag := profileLang != "" || profileTopic != "" || profileLabel != "" || profileStars != 0 || profileOrg != ""
+		anyFlag := profileLang != "" || profileTopic != "" || profileLabel != "" || profileStars != 0 || profileOrg != "" || profileRepo != "" || profileUser != ""
 		if !anyFlag {
 			prof, err := config.LoadProfile()
 			if err != nil || prof == nil {
-				fmt.Println("No profile set. Use --lang, --topic, --label, --stars, or --org to create one.")
+				fmt.Println("No profile set. Use --lang, --topic, --label, --stars, --org, --repo, or --user to create one.")
 				return nil
 			}
 			enc := json.NewEncoder(os.Stdout)
@@ -55,6 +57,12 @@ var profileCmd = &cobra.Command{
 		if profileOrg != "" {
 			prof.Orgs = splitCSV(profileOrg)
 		}
+		if profileRepo != "" {
+			prof.Repos = splitCSV(profileRepo)
+		}
+		if profileUser != "" {
+			prof.Users = splitCSV(profileUser)
+		}
 
 		if err := config.SaveProfile(prof); err != nil {
 			return err
@@ -70,4 +78,6 @@ func init() {
 	profileCmd.Flags().StringVar(&profileLabel, "label", "", "Default labels (comma-separated)")
 	profileCmd.Flags().IntVar(&profileStars, "stars", 0, "Default minimum stars")
 	profileCmd.Flags().StringVar(&profileOrg, "org", "", "Default orgs (comma-separated)")
+	profileCmd.Flags().StringVar(&profileRepo, "repo", "", "Default repos as owner/repo (comma-separated)")
+	profileCmd.Flags().StringVar(&profileUser, "user", "", "Default users (comma-separated)")
 }

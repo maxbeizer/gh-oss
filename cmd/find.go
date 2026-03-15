@@ -18,6 +18,8 @@ var (
 	findRecent string
 	findTopic  string
 	findOrg    string
+	findRepo   string
+	findUser   string
 )
 
 var findCmd = &cobra.Command{
@@ -25,7 +27,7 @@ var findCmd = &cobra.Command{
 	Short: "Find open source issues",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		filters := search.Filters{}
-		anyFlag := findLang != "" || findLabel != "" || findStars != "" || findRecent != "" || findTopic != "" || findOrg != ""
+		anyFlag := findLang != "" || findLabel != "" || findStars != "" || findRecent != "" || findTopic != "" || findOrg != "" || findRepo != "" || findUser != ""
 		if !anyFlag {
 			if prof, err := config.LoadProfile(); err == nil && prof != nil {
 				filters.Languages = prof.Languages
@@ -33,6 +35,8 @@ var findCmd = &cobra.Command{
 				filters.Labels = prof.Labels
 				filters.MinStars = prof.MinStars
 				filters.Orgs = prof.Orgs
+				filters.Repos = prof.Repos
+				filters.Users = prof.Users
 			}
 		}
 
@@ -57,6 +61,12 @@ var findCmd = &cobra.Command{
 		}
 		if findOrg != "" {
 			filters.Orgs = splitCSV(findOrg)
+		}
+		if findRepo != "" {
+			filters.Repos = splitCSV(findRepo)
+		}
+		if findUser != "" {
+			filters.Users = splitCSV(findUser)
 		}
 
 		client := search.NewClient()
@@ -98,4 +108,6 @@ func init() {
 	findCmd.Flags().StringVar(&findRecent, "recent", "", `Only show issues updated within this window (e.g. 7d, 6m, 1y); defaults to 1y; use "none" to disable`)
 	findCmd.Flags().StringVar(&findTopic, "topic", "", "Repo topic filter (comma-separated)")
 	findCmd.Flags().StringVar(&findOrg, "org", "", "Organization filter (comma-separated)")
+	findCmd.Flags().StringVar(&findRepo, "repo", "", "Repository filter as owner/repo (comma-separated)")
+	findCmd.Flags().StringVar(&findUser, "user", "", "User filter (comma-separated)")
 }
