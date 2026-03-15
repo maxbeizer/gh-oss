@@ -17,6 +17,8 @@ gh oss find
 
 gh oss find --lang go --label good-first-issue
 gh oss find --lang go,rust --topic cli --stars ">100"
+gh oss find --org cli --repo cli/cli
+gh oss find --user marcus
 
 gh oss profile --lang go,typescript --topic cli --stars 50
 gh oss saved
@@ -34,6 +36,8 @@ Flags:
 - `--recent 7d`
 - `--topic cli`
 - `--org kubernetes`
+- `--repo cli/cli`
+- `--user marcus`
 
 By default, results are sorted by most recently updated and filtered to
 issues updated within the last year. Issues labeled `stale` are excluded.
@@ -81,7 +85,9 @@ Show your OSS contribution stats (PRs to repos you don’t own), including:
   "topics": ["cli", "developer-tools"],
   "labels": ["good-first-issue", "help-wanted"],
   "minStars": 50,
-  "orgs": []
+  "orgs": [],
+  "repos": [],
+  "users": []
 }
 ```
 
