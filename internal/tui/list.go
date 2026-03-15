@@ -28,7 +28,9 @@ func (i issueItem) Description() string {
 	if i.issue.RepoStars > 0 {
 		parts = append(parts, fmt.Sprintf("⭐ %d", i.issue.RepoStars))
 	}
-	if !i.issue.CreatedAt.IsZero() {
+	if !i.issue.UpdatedAt.IsZero() {
+		parts = append(parts, fmt.Sprintf("🔄 %s", i.issue.UpdatedAt.Format("Jan 2, 2006")))
+	} else if !i.issue.CreatedAt.IsZero() {
 		parts = append(parts, i.issue.CreatedAt.Format("Jan 2, 2006"))
 	}
 	if i.issue.Comments > 0 {
@@ -229,6 +231,9 @@ func renderDetail(issue search.Issue, width int) string {
 	}
 	if !issue.CreatedAt.IsZero() {
 		meta = append(meta, fmt.Sprintf("Created:  %s", issue.CreatedAt.Format("Jan 2, 2006")))
+	}
+	if !issue.UpdatedAt.IsZero() {
+		meta = append(meta, fmt.Sprintf("Updated:  %s", issue.UpdatedAt.Format("Jan 2, 2006")))
 	}
 	if issue.Comments > 0 {
 		meta = append(meta, fmt.Sprintf("Comments: 💬 %d", issue.Comments))
