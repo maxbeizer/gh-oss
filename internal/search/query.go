@@ -21,7 +21,7 @@ type Filters struct {
 var defaultLabels = []string{"good first issue", "help wanted"}
 
 func BuildIssueQuery(filters Filters) (string, error) {
-	parts := []string{"is:open", "is:issue"}
+	parts := []string{"is:open", "is:issue", "-label:stale", "sort:updated"}
 
 	labels := make([]string, len(filters.Labels))
 	copy(labels, filters.Labels)
@@ -40,7 +40,7 @@ func BuildIssueQuery(filters Filters) (string, error) {
 // BuildIssueQueries returns one query per label so results can be merged.
 // GitHub search AND's multiple label: qualifiers, so we split them to get OR semantics.
 func BuildIssueQueries(filters Filters) ([]string, error) {
-	base := []string{"is:open", "is:issue"}
+	base := []string{"is:open", "is:issue", "-label:stale", "sort:updated"}
 
 	labels := make([]string, len(filters.Labels))
 	copy(labels, filters.Labels)
@@ -84,10 +84,10 @@ func buildQueryParts(base []string, filters Filters) string {
 		parts = append(parts, fmt.Sprintf("stars:>=%d", filters.MinStars))
 	}
 
-	if filters.Recent != "" {
+	if filters.Recent != "" && filters.Recent != "none" {
 		cutoff, err := gh.ParseDuration(filters.Recent)
 		if err == nil {
-			parts = append(parts, fmt.Sprintf("created:>=%s", cutoff.Format("2006-01-02")))
+			parts = append(parts, fmt.Sprintf("updated:>=%s", cutoff.Format("2006-01-02")))
 		}
 	}
 

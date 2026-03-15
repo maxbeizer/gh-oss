@@ -19,6 +19,8 @@ func TestBuildIssueQuery(t *testing.T) {
 				"is:open", "is:issue",
 				`label:"good first issue"`,
 				`label:"help wanted"`,
+				"-label:stale",
+				"sort:updated",
 			},
 		},
 		{
@@ -209,16 +211,22 @@ func TestBuildQueryParts(t *testing.T) {
 			wantNot:  []string{"stars:"},
 		},
 		{
-			name:     "recent adds created qualifier",
+			name:     "recent adds updated qualifier",
 			base:     []string{"is:open"},
 			filters:  Filters{Recent: "3d"},
-			wantSubs: []string{"created:>="},
+			wantSubs: []string{"updated:>="},
 		},
 		{
 			name:     "invalid recent is silently ignored",
 			base:     []string{"is:open"},
 			filters:  Filters{Recent: "bad"},
-			wantNot:  []string{"created:"},
+			wantNot:  []string{"updated:"},
+		},
+		{
+			name:     "recent none disables filter",
+			base:     []string{"is:open"},
+			filters:  Filters{Recent: "none"},
+			wantNot:  []string{"updated:>="},
 		},
 	}
 

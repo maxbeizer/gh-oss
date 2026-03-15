@@ -35,7 +35,12 @@ Flags:
 - `--topic cli`
 - `--org kubernetes`
 
-Note: `--recent` supports days (`7d`), months (`6m`), and years (`1y`).
+By default, results are sorted by most recently updated and filtered to
+issues updated within the last year. Issues labeled `stale` are excluded.
+
+Note: `--recent` filters by **updated** date and supports days (`7d`),
+months (`6m`), and years (`1y`). Use `--recent none` to disable the
+default filter and see all matching issues.
 
 Controls:
 - Arrow keys to navigate

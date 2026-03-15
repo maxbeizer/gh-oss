@@ -48,6 +48,10 @@ var findCmd = &cobra.Command{
 		if findRecent != "" {
 			filters.Recent = findRecent
 		}
+		// Default to filtering issues updated in the last year.
+		if filters.Recent == "" {
+			filters.Recent = "1y"
+		}
 		if findTopic != "" {
 			filters.Topics = splitCSV(findTopic)
 		}
@@ -91,7 +95,7 @@ func init() {
 	findCmd.Flags().StringVar(&findLang, "lang", "", "Language filter (comma-separated)")
 	findCmd.Flags().StringVar(&findLabel, "label", "", "Label filter (comma-separated)")
 	findCmd.Flags().StringVar(&findStars, "stars", "", "Stars filter (e.g. >100)")
-	findCmd.Flags().StringVar(&findRecent, "recent", "", "Issues created in last N units (e.g. 7d, 6m, 1y)")
+	findCmd.Flags().StringVar(&findRecent, "recent", "", `Only show issues updated within this window (e.g. 7d, 6m, 1y); defaults to 1y; use "none" to disable`)
 	findCmd.Flags().StringVar(&findTopic, "topic", "", "Repo topic filter (comma-separated)")
 	findCmd.Flags().StringVar(&findOrg, "org", "", "Organization filter (comma-separated)")
 }

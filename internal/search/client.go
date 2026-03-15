@@ -23,6 +23,7 @@ type Issue struct {
 	RepoStars    int
 	Labels       []string
 	CreatedAt    time.Time
+	UpdatedAt    time.Time
 	Comments     int
 	Language     string
 }
@@ -33,6 +34,7 @@ type ghSearchItem struct {
 	Body          string `json:"body"`
 	Comments      int    `json:"comments"`
 	Created       string `json:"created_at"`
+	Updated       string `json:"updated_at"`
 	RepositoryURL string `json:"repository_url"`
 	Labels        []struct {
 		Name string `json:"name"`
@@ -139,6 +141,7 @@ func (c *Client) SearchIssues(filters Filters) ([]Issue, error) {
 		repoName := parseRepoFromURL(item.RepositoryURL)
 		info := repoCache[repoName]
 		created, _ := time.Parse(time.RFC3339, item.Created)
+		updated, _ := time.Parse(time.RFC3339, item.Updated)
 		issues = append(issues, Issue{
 			Title:        item.Title,
 			URL:          item.HTMLURL,
@@ -147,6 +150,7 @@ func (c *Client) SearchIssues(filters Filters) ([]Issue, error) {
 			RepoStars:    info.Stars,
 			Labels:       labels,
 			CreatedAt:    created,
+			UpdatedAt:    updated,
 			Comments:     item.Comments,
 			Language:     info.Language,
 		})
