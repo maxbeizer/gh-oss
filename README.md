@@ -80,10 +80,6 @@ Show your OSS contribution stats (PRs to repos you don’t own), including:
 }
 ```
 
-## Screenshot
-
-> (Screenshot placeholder)
-
 ## Development
 
 ```bash
