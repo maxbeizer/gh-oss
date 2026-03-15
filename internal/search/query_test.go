@@ -62,6 +62,16 @@ func TestBuildIssueQuery(t *testing.T) {
 			wantSubs: []string{"repo:cli/cli"},
 		},
 		{
+			name:    "user qualifier",
+			filters: Filters{Users: []string{"marcus"}},
+			wantSubs: []string{"user:marcus"},
+		},
+		{
+			name:    "multiple users",
+			filters: Filters{Users: []string{"marcus", "monalisa"}},
+			wantSubs: []string{"user:marcus", "user:monalisa"},
+		},
+		{
 			name: "all qualifiers combined",
 			filters: Filters{
 				Labels:    []string{"enhancement"},
@@ -69,6 +79,7 @@ func TestBuildIssueQuery(t *testing.T) {
 				MinStars:  10,
 				Orgs:      []string{"org1"},
 				Repos:     []string{"org1/repo1"},
+				Users:     []string{"marcus"},
 			},
 			wantSubs: []string{
 				"is:open", "is:issue",
@@ -77,6 +88,7 @@ func TestBuildIssueQuery(t *testing.T) {
 				"stars:>=10",
 				"org:org1",
 				"repo:org1/repo1",
+				"user:marcus",
 			},
 		},
 	}

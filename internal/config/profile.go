@@ -12,6 +12,8 @@ type Profile struct {
 	Labels    []string `json:"labels"`
 	MinStars  int      `json:"minStars"`
 	Orgs      []string `json:"orgs"`
+	Repos     []string `json:"repos"`
+	Users     []string `json:"users"`
 }
 
 func LoadProfile() (*Profile, error) {

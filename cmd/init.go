@@ -57,6 +57,14 @@ var initCmd = &cobra.Command{
 		if err != nil {
 			return fmt.Errorf("reading orgs: %w", err)
 		}
+		prof.Repos, err = promptList(reader, "Repos as owner/repo (comma-separated)", prof.Repos)
+		if err != nil {
+			return fmt.Errorf("reading repos: %w", err)
+		}
+		prof.Users, err = promptList(reader, "Users (comma-separated)", prof.Users)
+		if err != nil {
+			return fmt.Errorf("reading users: %w", err)
+		}
 		prof.MinStars, err = promptInt(reader, "Minimum stars", prof.MinStars)
 		if err != nil {
 			return fmt.Errorf("reading minimum stars: %w", err)
