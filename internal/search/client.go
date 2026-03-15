@@ -39,10 +39,6 @@ type ghSearchItem struct {
 	} `json:"labels"`
 }
 
-type ghSearchIssuesResponse struct {
-	Items []ghSearchItem `json:"items"`
-}
-
 type ghRepoSearchResponse struct {
 	Items []struct {
 		FullName string `json:"full_name"`
