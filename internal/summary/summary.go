@@ -154,20 +154,27 @@ func classifyActivity(repos []ghRepo, cutoff time.Time) []RepoActivity {
 	}
 	ch := make(chan result, len(repos))
 	var wg sync.WaitGroup
+	// Limit concurrent API calls to avoid exhausting rate limits.
+	sem := make(chan struct{}, 10)
 
 	for i, r := range repos {
 		wg.Add(1)
+		sem <- struct{}{}
 		go func(idx int, repo ghRepo) {
+			defer func() { <-sem }()
 			defer wg.Done()
 			actType := ClassifyRepo(repo.CreatedAt, repo.FullName, cutoff)
-			pushed, _ := time.Parse(time.RFC3339, repo.PushedAt)
+			pushDate := repo.PushedAt
+			if pushed, err := time.Parse(time.RFC3339, repo.PushedAt); err == nil {
+				pushDate = pushed.Format("2006-01-02")
+			}
 			ch <- result{
 				idx: idx,
 				activity: RepoActivity{
 					Name:         repo.FullName,
 					Description:  repo.Description,
 					URL:          repo.HTMLURL,
-					LastPushDate: pushed.Format("2006-01-02"),
+					LastPushDate: pushDate,
 					ActivityType: actType,
 				},
 			}
