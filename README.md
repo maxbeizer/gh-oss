@@ -1,6 +1,6 @@
 # gh-oss
 
-Stop scrolling goodfirstissue.dev. Find issues where you already work.
+Stop scrolling https://goodfirstissue.dev. Find issues where you already work.
 
 `gh-oss` is a GitHub CLI extension that helps you discover open source issues from your terminal, with a fast TUI for browsing and saving.
 
