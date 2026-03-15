@@ -24,4 +24,5 @@ func init() {
 	rootCmd.AddCommand(savedCmd)
 	rootCmd.AddCommand(saveCmd)
 	rootCmd.AddCommand(statsCmd)
+	rootCmd.AddCommand(summaryCmd)
 }
