@@ -35,10 +35,14 @@ Flags:
 - `--topic cli`
 - `--org kubernetes`
 
+Note: `--recent` supports days (`7d`), months (`6m`), and years (`1y`).
+
 Controls:
 - Arrow keys to navigate
-- `Enter` to open in browser
+- `Enter` to view issue details
+- `o` to open in browser
 - `s` to save/bookmark
+- `esc` to go back
 - `q` to quit
 
 ### `gh oss profile`
@@ -49,10 +53,13 @@ gh oss profile --lang go,typescript --topic cli --label good-first-issue,help-wa
 ```
 
 ### `gh oss saved`
-View saved issues in a TUI list.
+View saved issues in a TUI list. Press `d` to remove an issue.
 
 ### `gh oss save <issue-url>`
 Bookmark an issue directly from a URL.
+
+### `gh oss unsave <issue-url>`
+Remove a bookmarked issue.
 
 ### `gh oss stats`
 Show your OSS contribution stats (PRs to repos you don’t own), including:

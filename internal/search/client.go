@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os/exec"
 	"strings"
+	"sync"
 	"time"
+
+	"github.com/maxbeizer/gh-oss/internal/gh"
 )
 
 type Client struct{}
@@ -35,10 +37,6 @@ type ghSearchItem struct {
 	Labels        []struct {
 		Name string `json:"name"`
 	} `json:"labels"`
-}
-
-type ghSearchIssuesResponse struct {
-	Items []ghSearchItem `json:"items"`
 }
 
 type ghRepoSearchResponse struct {
@@ -70,7 +68,7 @@ func (c *Client) SearchIssues(filters Filters) ([]Issue, error) {
 	ch := make(chan queryResult, len(queries))
 	for _, q := range queries {
 		go func(query string) {
-			output, err := ghAPI("search/issues", "--method", "GET",
+			output, err := gh.RunAPI("search/issues", "--method", "GET",
 				"-f", "q="+query, "-f", "per_page=50",
 				"--jq", ".items")
 			if err != nil {
@@ -101,8 +99,38 @@ func (c *Client) SearchIssues(filters Filters) ([]Issue, error) {
 		}
 	}
 
-	issues := make([]Issue, 0, len(allItems))
+	// Collect unique repo names and fetch info concurrently.
+	repoNames := map[string]struct{}{}
+	for _, item := range allItems {
+		if name := parseRepoFromURL(item.RepositoryURL); name != "" {
+			repoNames[name] = struct{}{}
+		}
+	}
+
+	type repoResult struct {
+		name string
+		info repoInfo
+	}
+	repoCh := make(chan repoResult, len(repoNames))
+	var wg sync.WaitGroup
+	for name := range repoNames {
+		wg.Add(1)
+		go func(n string) {
+			defer wg.Done()
+			if info, err := fetchRepoInfo(n); err == nil {
+				repoCh <- repoResult{name: n, info: info}
+			}
+		}(name)
+	}
+	wg.Wait()
+	close(repoCh)
+
 	repoCache := map[string]repoInfo{}
+	for res := range repoCh {
+		repoCache[res.name] = res.info
+	}
+
+	issues := make([]Issue, 0, len(allItems))
 	for _, item := range allItems {
 		labels := make([]string, 0, len(item.Labels))
 		for _, l := range item.Labels {
@@ -110,12 +138,6 @@ func (c *Client) SearchIssues(filters Filters) ([]Issue, error) {
 		}
 		repoName := parseRepoFromURL(item.RepositoryURL)
 		info := repoCache[repoName]
-		if repoName != "" && info.FullName == "" {
-			if fetched, err := fetchRepoInfo(repoName); err == nil {
-				info = fetched
-				repoCache[repoName] = fetched
-			}
-		}
 		created, _ := time.Parse(time.RFC3339, item.Created)
 		issues = append(issues, Issue{
 			Title:        item.Title,
@@ -139,7 +161,7 @@ func (c *Client) searchReposByTopic(topics []string) ([]string, error) {
 		queryParts = append(queryParts, fmt.Sprintf("topic:%s", topic))
 	}
 	query := strings.Join(queryParts, " ")
-	output, err := ghAPI("search/repositories", "--method", "GET", "-f", "q="+query, "-f", "per_page=30")
+	output, err := gh.RunAPI("search/repositories", "--method", "GET", "-f", "q="+query, "-f", "per_page=30")
 	if err != nil {
 		return nil, err
 	}
@@ -162,7 +184,7 @@ func FetchIssueByURL(url string) (Issue, error) {
 	owner := parts[0]
 	repo := parts[1]
 	number := parts[3]
-	output, err := ghAPI(fmt.Sprintf("repos/%s/%s/issues/%s", owner, repo, number))
+	output, err := gh.RunAPI(fmt.Sprintf("repos/%s/%s/issues/%s", owner, repo, number))
 	if err != nil {
 		return Issue{}, err
 	}
@@ -215,7 +237,7 @@ func fetchRepoInfo(fullName string) (repoInfo, error) {
 	if len(parts) != 2 {
 		return repoInfo{}, errors.New("invalid repo name")
 	}
-	output, err := ghAPI(fmt.Sprintf("repos/%s/%s", parts[0], parts[1]))
+	output, err := gh.RunAPI(fmt.Sprintf("repos/%s/%s", parts[0], parts[1]))
 	if err != nil {
 		return repoInfo{}, err
 	}
@@ -230,15 +252,3 @@ func fetchRepoInfo(fullName string) (repoInfo, error) {
 	return repoInfo{FullName: resp.FullName, Stars: resp.Stars, Language: resp.Language}, nil
 }
 
-func ghAPI(args ...string) ([]byte, error) {
-	cmd := exec.Command("gh", append([]string{"api"}, args...)...)
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		msg := string(output)
-		if strings.Contains(msg, "rate limit") {
-			return nil, errors.New("GitHub API rate limit exceeded. Try again later.")
-		}
-		return nil, fmt.Errorf("gh api error: %s", strings.TrimSpace(msg))
-	}
-	return output, nil
-}

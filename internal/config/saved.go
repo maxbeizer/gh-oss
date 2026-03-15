@@ -55,6 +55,27 @@ func AddSaved(issue search.Issue) error {
 	return writeSaved(saved)
 }
 
+// RemoveSaved deletes the saved issue with the given URL.
+func RemoveSaved(url string) error {
+	saved, err := LoadSaved()
+	if err != nil {
+		return err
+	}
+	filtered := make([]SavedIssue, 0, len(saved))
+	found := false
+	for _, s := range saved {
+		if s.URL == url {
+			found = true
+			continue
+		}
+		filtered = append(filtered, s)
+	}
+	if !found {
+		return errors.New("issue not found in saved list")
+	}
+	return writeSaved(filtered)
+}
+
 func writeSaved(saved []SavedIssue) error {
 	path, err := savedPath()
 	if err != nil {
@@ -67,7 +88,7 @@ func writeSaved(saved []SavedIssue) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, data, 0o644)
+	return os.WriteFile(path, data, 0o600)
 }
 
 func savedPath() (string, error) {

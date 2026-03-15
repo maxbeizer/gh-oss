@@ -91,7 +91,7 @@ func init() {
 	findCmd.Flags().StringVar(&findLang, "lang", "", "Language filter (comma-separated)")
 	findCmd.Flags().StringVar(&findLabel, "label", "", "Label filter (comma-separated)")
 	findCmd.Flags().StringVar(&findStars, "stars", "", "Stars filter (e.g. >100)")
-	findCmd.Flags().StringVar(&findRecent, "recent", "", "Issues created in last N days (e.g. 7d)")
+	findCmd.Flags().StringVar(&findRecent, "recent", "", "Issues created in last N units (e.g. 7d, 6m, 1y)")
 	findCmd.Flags().StringVar(&findTopic, "topic", "", "Repo topic filter (comma-separated)")
 	findCmd.Flags().StringVar(&findOrg, "org", "", "Organization filter (comma-separated)")
 }

@@ -46,6 +46,7 @@ func (i issueItem) FilterValue() string { return i.issue.Title }
 
 var (
 	keySave    = key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "save"))
+	keyDelete  = key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "remove"))
 	keyQuit    = key.NewBinding(key.WithKeys("q", "ctrl+c"), key.WithHelp("q", "quit"))
 	keyEnter   = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "details"))
 	keyOpen    = key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "open in browser"))
@@ -60,14 +61,19 @@ const (
 	detailView
 )
 
+type saveResultMsg struct{ err error }
+type removeResultMsg struct{ err error }
+
 type model struct {
 	list     list.Model
 	viewport viewport.Model
 	current  view
 	selected search.Issue
 	save     func(search.Issue) error
+	remove   func(string) error
 	width    int
 	height   int
+	status   string
 }
 
 func (m model) Init() tea.Cmd { return nil }
@@ -83,7 +89,29 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.viewport.Height = msg.Height - 2
 		}
 		return m, nil
+	case saveResultMsg:
+		if msg.err != nil {
+			m.status = fmt.Sprintf("Error: %s", msg.err)
+		} else {
+			m.status = "✓ Saved!"
+		}
+		return m, nil
+	case removeResultMsg:
+		if msg.err != nil {
+			m.status = fmt.Sprintf("Error: %s", msg.err)
+		} else {
+			m.status = "✓ Removed!"
+			// Remove the item from the list.
+			idx := m.list.Index()
+			items := m.list.Items()
+			if idx >= 0 && idx < len(items) {
+				items = append(items[:idx], items[idx+1:]...)
+				m.list.SetItems(items)
+			}
+		}
+		return m, nil
 	case tea.KeyMsg:
+		m.status = ""
 		if m.current == detailView {
 			return m.updateDetail(msg)
 		}
@@ -119,7 +147,19 @@ func (m model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case key.Matches(msg, keySave):
 		if m.save != nil {
 			if item, ok := m.list.SelectedItem().(issueItem); ok {
-				_ = m.save(item.issue)
+				issue := item.issue
+				return m, func() tea.Msg {
+					return saveResultMsg{err: m.save(issue)}
+				}
+			}
+		}
+	case key.Matches(msg, keyDelete):
+		if m.remove != nil {
+			if item, ok := m.list.SelectedItem().(issueItem); ok {
+				url := item.issue.URL
+				return m, func() tea.Msg {
+					return removeResultMsg{err: m.remove(url)}
+				}
 			}
 		}
 	}
@@ -139,7 +179,10 @@ func (m model) updateDetail(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, openURL(m.selected.URL)
 	case key.Matches(msg, keySave):
 		if m.save != nil {
-			_ = m.save(m.selected)
+			issue := m.selected
+			return m, func() tea.Msg {
+				return saveResultMsg{err: m.save(issue)}
+			}
 		}
 		return m, nil
 	}
@@ -150,8 +193,15 @@ func (m model) updateDetail(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 func (m model) View() string {
 	if m.current == detailView {
-		help := metadataStyle.Render("esc back • o open in browser • s save • q quit")
+		status := ""
+		if m.status != "" {
+			status = " • " + m.status
+		}
+		help := metadataStyle.Render("esc back • o open in browser • s save • q quit" + status)
 		return m.viewport.View() + "\n" + help
+	}
+	if m.status != "" {
+		return m.list.View() + "\n" + metadataStyle.Render(m.status)
 	}
 	return m.list.View()
 }
@@ -240,9 +290,12 @@ func RunSavedList(title string, saved []config.SavedIssue) error {
 	l.Title = title
 	l.SetFilteringEnabled(true)
 	l.AdditionalShortHelpKeys = func() []key.Binding {
-		return []key.Binding{keyOpen}
+		return []key.Binding{keyOpen, keyDelete}
 	}
-	m := model{list: l}
+	m := model{
+		list:   l,
+		remove: config.RemoveSaved,
+	}
 	p := tea.NewProgram(m, tea.WithAltScreen())
 	_, err := p.Run()
 	return err
@@ -259,7 +312,9 @@ func openURL(url string) tea.Cmd {
 		default:
 			c = exec.Command("xdg-open", url)
 		}
-		_ = c.Start()
+		if err := c.Start(); err != nil {
+			return saveResultMsg{err: fmt.Errorf("opening browser: %w", err)}
+		}
 		return nil
 	}
 }

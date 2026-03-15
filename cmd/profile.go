@@ -47,6 +47,9 @@ var profileCmd = &cobra.Command{
 			prof.Labels = splitCSV(profileLabel)
 		}
 		if profileStars != 0 {
+			if profileStars < 0 {
+				return fmt.Errorf("--stars must be non-negative, got %d", profileStars)
+			}
 			prof.MinStars = profileStars
 		}
 		if profileOrg != "" {
