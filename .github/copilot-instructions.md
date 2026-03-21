@@ -1,13 +1,11 @@
-# Copilot Instructions for gh-oss
+# Copilot Instructions for gh-extension-template
 
 ## Project Overview
-This is a Go-based GitHub CLI extension that helps developers discover open source issues from their terminal. It provides a fast TUI for browsing, filtering, and saving issues across GitHub.
+This is a Go-based GitHub CLI extension that demonstrates best practices for building extensible CLI tools. The project uses the `gh` CLI extension framework and follows modern Go development patterns.
 
 ## Technology Stack
 - **Language**: Go
-- **Framework**: GitHub CLI (gh) extension framework
-- **TUI**: Charm libraries (bubbletea, bubbles, lipgloss)
-- **CLI**: Cobra
+- **Framework**: GitHub CLI (gh) extension framework  
 - **Testing**: Go standard library testing package
 
 ## Go Development Guidelines
@@ -16,8 +14,6 @@ This is a Go-based GitHub CLI extension that helps developers discover open sour
 - Follow Go project layout conventions (main package in root, reusable code in subdirectories)
 - Use the `go mod` system for dependency management
 - Organize packages by functionality, not by layer
-- `cmd/` — Cobra command definitions
-- `internal/` — internal packages (config, tui, search, stats)
 
 ### Go Idioms and Standard Library
 - Use the Go standard library exclusively where possible (avoid external dependencies)
@@ -75,6 +71,7 @@ func TestFunctionName(t *testing.T) {
 ### Key Extension Framework Concepts
 - Use `github.com/cli/go-gh` for interacting with the GitHub API
 - Leverage the `cmdutil` package for common CLI patterns
+- Use `flag.FlagSet` for command-line argument parsing
 - Follow the standard Go CLI pattern: `command -> subcommand -> flags`
 
 ### Command Structure
@@ -93,15 +90,14 @@ func TestFunctionName(t *testing.T) {
 ## Development Workflow
 
 ### Building and Running
-- Build: `make build`
-- Run: `make run`
-- Test: `make test`
-- CI: `make ci` (build + vet + test-race)
-- Install locally: `make install-local`
+- Build: `go build -o gh-extension-template ./cmd/...` or use Makefile
+- Run: `./gh-extension-template` or through gh CLI: `gh extension-template <command>`
+- Test: `go test ./...`
+- Coverage: `go test -cover ./...`
 
 ### Code Quality
-- Run gofmt before committing: `make fmt`
-- Use golangci-lint for linting: `make lint`
+- Run gofmt before committing: `gofmt -w .`
+- Use golint or golangci-lint for linting
 - Ensure all tests pass
 - Keep functions focused and small (aim for < 50 lines)
 - Write clear comments for exported functions and types
